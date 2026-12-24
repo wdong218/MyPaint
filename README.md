@@ -4,6 +4,7 @@ Visual Studio 2022(x64, C++14, MFC 정적 링크) 환경에서 외부 라이브�
 
 기본 Windows 그림판 기능(1단계) 위에, OpenCV 없이 원시 픽셀 포인터 연산만으로 4단계 영상처리 검사 과정을 실시간 시뮬레이션할 수 있는 **MyPaint Vision Inspector**(2단계 — 나만의 아이디어)를 결합했습니다.
 
+- **단독 실행 파일**: [`release/MyPaint.exe`](release/MyPaint.exe) — 별도 설치·빌드 없이 Windows(x64)에서 즉시 실행 가능
 - 아키텍처 규칙 및 제약 기준: [AGENTS.md](AGENTS.md)
 - 2단계 상세 기술 설계서: [docs/VISION_DESIGN.md](docs/VISION_DESIGN.md)
 
@@ -185,6 +186,8 @@ Visual Studio 2022에서 `MyPaint.sln`을 열어 `Release | x64`로 빌드하거
 ```text
 MyPaint.sln
 AGENTS.md                            # 계층 의존성·제약·컨벤션 규칙
+release/
+└── MyPaint.exe                      # 정적 링크 단독 실행 바이너리 (x64)
 docs/
 ├── VISION_DESIGN.md                 # 2단계 상세 기술 설계서 및 로드맵
 └── images/                          # 테스트용 샘플 이미지 (coins.png, colorwheel.png)
