@@ -1,0 +1,48 @@
+# Visual Studio IDE & user-specific files
+.vs/
+.vscode/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.VC.db
+*.VC.opendb
+*.sdf
+*.opensdf
+*.aps
+*.ipch
+ipch/
+
+# Build output & intermediate directories
+x64/
+x86/
+Win32/
+Debug/
+Release/
+obj/
+bin/
+
+# C++ / MSVC build artifacts
+*.obj
+*.pch
+*.pdb
+*.idb
+*.ilk
+*.iobj
+*.ipdb
+*.res
+*.tlog
+*.log
+*.lastbuildstate
+*.recipe
+*.exe
+*.dll
+*.lib
+*.exp
+
+# OS & temporary files
+Thumbs.db
+Desktop.ini
+.DS_Store
+*.tmp
+*.bak
