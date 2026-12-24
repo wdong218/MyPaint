@@ -51,10 +51,39 @@ namespace CtrlId
     constexpr UINT kClear = 2032;
     constexpr UINT kOpen = 2033;
     constexpr UINT kSave = 2034;
+    constexpr UINT kVisionToggle = 2035;
 
     constexpr UINT kCanvas = 2040;
     constexpr UINT kStatusLabel = 2041;
 
     constexpr UINT kPaletteBase = 2100;
     constexpr int kPaletteCount = 12;
+
+    // Vision Inspector dynamic panel controls
+    constexpr UINT kVisionGroupFrame = 2200;
+    constexpr UINT kVisionLblDenoise = 2201;
+    constexpr UINT kVisionCmbDenoise = 2202;
+    constexpr UINT kVisionLblSegment = 2203;
+    constexpr UINT kVisionCmbSegment = 2204;
+    constexpr UINT kVisionChkOtsu = 2205;
+    constexpr UINT kVisionChkInvert = 2206;
+    constexpr UINT kVisionLblThresh = 2207;
+    constexpr UINT kVisionSldThresh = 2208;
+    constexpr UINT kVisionLblMorph = 2209;
+    constexpr UINT kVisionCmbMorph = 2210;
+    constexpr UINT kVisionCmbKernel = 2211;
+    constexpr UINT kVisionCmbIter = 2212;
+    constexpr UINT kVisionLblFeature = 2213;
+    constexpr UINT kVisionChkCcl = 2214;
+    constexpr UINT kVisionChkOverlay = 2215;
+    constexpr UINT kVisionLblMinArea = 2216;
+    constexpr UINT kVisionSldMinArea = 2217;
+    constexpr UINT kVisionLblView = 2218;
+    constexpr UINT kVisionCmbView = 2219;
+    constexpr UINT kVisionSummary = 2220;
+    constexpr UINT kVisionBtnApply = 2221;
+    constexpr UINT kVisionBtnClose = 2222;
+    constexpr UINT kVisionEditMinArea = 2223;
+
+    constexpr UINT_PTR kVisionDebounceTimer = 1;
 }

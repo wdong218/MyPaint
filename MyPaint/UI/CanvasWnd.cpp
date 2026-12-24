@@ -373,6 +373,7 @@ void CanvasWnd::RenderBlobOverlays(
     CBrush* const oldBrush = static_cast<CBrush*>(dc.SelectStockObject(NULL_BRUSH));
     CFont* const oldFont = dc.SelectObject(&labelFont);
     const COLORREF oldTextColor = dc.SetTextColor(kBlobLabelTextColor);
+    const COLORREF oldBkColor = dc.GetBkColor();
     const int oldBkMode = dc.SetBkMode(TRANSPARENT);
 
     for (std::size_t i = 0u; i < blobs.size(); ++i)
@@ -414,6 +415,7 @@ void CanvasWnd::RenderBlobOverlays(
     }
 
     dc.SetBkMode(oldBkMode);
+    dc.SetBkColor(oldBkColor);
     dc.SetTextColor(oldTextColor);
     dc.SelectObject(oldFont);
     dc.SelectObject(oldBrush);
@@ -645,13 +647,18 @@ void CanvasWnd::OnLButtonDown(UINT nFlags, CPoint point)
     UNREFERENCED_PARAMETER(nFlags);
     SetFocus();
 
-    if (m_visionPreviewActive)
+    const CPoint canvasPt = ScreenToCanvas(point);
+    NotifyCursorMoved(canvasPt);
+
+    const bool insideCanvas =
+        m_buffer.IsValid() &&
+        canvasPt.x >= 0 && canvasPt.x < m_buffer.Width() &&
+        canvasPt.y >= 0 && canvasPt.y < m_buffer.Height();
+
+    if (insideCanvas && m_visionPreviewActive)
     {
         ClearVisionPreview();
     }
-
-    const CPoint canvasPt = ScreenToCanvas(point);
-    NotifyCursorMoved(canvasPt);
 
     if (m_activeTool == nullptr)
     {
