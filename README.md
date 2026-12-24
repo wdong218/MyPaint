@@ -163,6 +163,78 @@ Visual Studio 2022에서 `MyPaint.sln`을 열어 `Release | x64`로 빌드하거
 
 ---
 
-## 7. AI 사용 기록
+## 7. 테스트 결과 (`x64\Release` 실측)
 
-본 과제 개발 과정에서 사용한 AI 대화 기록은 과제 안내서에 따라 `ai_sessions/` 폴더에 원본 형태로 포함합니다.
+- **테스트 환경**: `x64\Release\MyPaint.exe` (`C++14`, `/W4`, `ConformanceMode=true`)
+- **테스트 이미지**: `docs/images/coins.png` (`384 × 303 px`, 원본 동전 24개, 불균일 조명)
+- **공통 조건**: `Otsu 자동` ON / `Blob 검출` ON / `오버레이 표시` ON / `미리보기 단계: 원본 + 오버레이`
+
+### 시각적 비교 (전역 Otsu 이진화 vs Sobel 엣지 검출)
+
+| Case 2: 전역 Otsu + `Closing` (`Median 3×3`, 반전 OFF) | Case 3: Sobel 엣지 + `Closing` (`Gaussian 3×3`) |
+| :---: | :---: |
+| (여기에 Case 2 캡처 드래그) | (여기에 Case 3 캡처 드래그) |
+| `#1` 대형 병합 (`11,526 px`) / 검출 23개 / `5.72 ms` | 개별 분리 (`#1 = 1,830 px`) / 검출 26개 / `2.57 ms` |
+
+### 케이스별 실측 요약
+
+| 케이스 | 전처리 / 분할 | 모폴로지 | 최소 면적 / 임계값 | 검출 수 / 최대 #1 | 총 시간 |
+| :--- | :--- | :--- | :--- | :--- | :---: |
+| **Case 1** | Gaussian 3x3<br>이진화 (반전 OFF) | 없음 | 100 px<br>Otsu 105 | 24개<br>9,706 px (98, 23) | 0.99 ms |
+| **Case 2** | Median 3x3<br>이진화 (반전 OFF) | 닫기 (3x3, 1회) | 100 px<br>Otsu (확인) | 23개<br>11,526 px (107, 27) | 5.72 ms |
+| **Case 3** | Gaussian 3x3<br>Sobel 엣지 (반전 비활성) | 닫기 (3x3, 1회) | 100 px<br>Otsu (확인) | 26개<br>1,830 px (333, 43) | 2.57 ms |
+| **Case 4** | Gaussian 3x3<br>Sobel 엣지 (반전 비활성) | 닫기 (3x3, 1회) | 10 px (직접 입력)<br>Otsu 116 | 38개<br>1,830 px (333, 43) | 2.44 ms |
+| **Case 5** | Gaussian 3x3<br>이진화 (반전 ON) | 없음 | 100 px<br>Otsu 105 | 1개<br>68,669 px (195, 161) | 1.31 ms |
+
+---
+
+### 핵심 비교 캡처 (전역 Otsu vs Sobel 엣지)
+
+**Case 2 — 전역 Otsu + 닫기** (`23개`, `#1: 11,526 px`, `5.72 ms`)  
+<img src="https://github.com/user-attachments/assets/038071a5-248f-4b10-b0ca-52f016df6efb" width="760" alt="Case 2 전역 Otsu + 닫기" />
+
+**Case 3 — Sobel 엣지 + 닫기** (`26개`, `#1: 1,830 px`, `2.57 ms`)  
+<img src="https://github.com/user-attachments/assets/9e2bbb84-09a6-4300-9c4f-34836e6d5965" width="760" alt="Case 3 Sobel 엣지 + 닫기" />
+
+---
+
+### 추가 케이스 캡처
+
+<details>
+<summary><b>Case 1 — 기준선 (Gaussian 3x3 + 이진화, 모폴로지 없음)</b></summary>
+
+- 임계값: `105` / 검출: `24개` / 최대 `#1`: `9,706 px (98, 23)` / 총 `0.99 ms` (전처리 `0.37` · 분할 `0.04` · 모폴 `0.00` · CCL `0.57 ms`)
+
+<img src="https://github.com/user-attachments/assets/7f185a41-5840-47da-9fff-a8cbc43df119" width="760" alt="Case 1 기준선" />
+
+</details>
+
+<details>
+<summary><b>Case 4 — 정밀 입력 검증 (Sobel + 최소 면적 10 px 직접 입력)</b></summary>
+
+- 임계값: `116` / 검출: `38개` / 최대 `#1`: `1,830 px (333, 43)` / 총 `2.44 ms`
+
+<img src="https://github.com/user-attachments/assets/21a15faa-7da1-4680-b49c-1d18c794e3aa" width="760" alt="Case 4 최소 면적 10px" />
+
+</details>
+
+<details>
+<summary><b>Case 5 — 대조군 (어두운 객체 반전 ON)</b></summary>
+
+- 임계값: `105` / 검출: `1개` / 최대 `#1`: `68,669 px (195, 161)` / 총 `1.31 ms`
+
+<img src="https://github.com/user-attachments/assets/5cd2c16e-1c1e-42c4-9a1d-3427b347f012" width="760" alt="Case 5 반전 ON" />
+
+</details>
+
+---
+
+### 핵심 검증 결과
+- **불균일 조명 대응 (`Case 2` vs `Case 3`)**: 전역 Otsu 이진화는 좌상단 밝은 배경과 인접 동전이 하나로 묶이는 한계(`#1 = 11,526 px`)가 있었으나, `Sobel 엣지 + 닫기` 적용 시 밝기 변화율 기준으로 분리되어 배경 병합 없이 개별 동전 단위(`#1 = 1,830 px`, 26개)로 검출됨.
+- **정밀 파라미터 입력 및 정렬 불변성 (`Case 3` vs `Case 4`)**: `CEdit`에 `10 px`를 직접 입력해 `Enter`를 눌렀을 때 창 종료 없이 즉시 반영되었으며, 미세 조각 12건이 추가 검출(`26개 → 38개`)되는 동안 최대 객체 `#1`의 면적·중심 좌표(`1,830 px`, `333, 43`)는 동일하게 유지됨.
+- **실시간 처리 성능**: `x64\Release` 기준 전 케이스가 `0.99 ~ 5.72 ms` 내에 완료되어 40ms 디바운스 환경에서 지연 없는 프리뷰 응답성 확인.
+---
+
+## 8. AI 사용 기록
+
+본 과제 개발 과정에서 사용한 AI 대화 기록은 과제 안내서에 따라 [`ai_sessions/`](./ai_sessions/) 폴더에 원본 형태로 포함했습니다.
