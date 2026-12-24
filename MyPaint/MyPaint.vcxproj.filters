@@ -54,6 +54,9 @@
     <ClInclude Include="Core\PaintTypes.h">
       <Filter>Core</Filter>
     </ClInclude>
+    <ClInclude Include="Processing\BlobAnalyzer.h">
+      <Filter>Processing</Filter>
+    </ClInclude>
     <ClInclude Include="Processing\FloodFill.h">
       <Filter>Processing</Filter>
     </ClInclude>
@@ -61,6 +64,9 @@
       <Filter>Processing</Filter>
     </ClInclude>
     <ClInclude Include="Processing\IImageFilter.h">
+      <Filter>Processing</Filter>
+    </ClInclude>
+    <ClInclude Include="Processing\Morphology.h">
       <Filter>Processing</Filter>
     </ClInclude>
     <ClInclude Include="Processing\Threshold.h">
@@ -104,7 +110,13 @@
     <ClCompile Include="Core\HistoryManager.cpp">
       <Filter>Core</Filter>
     </ClCompile>
+    <ClCompile Include="Processing\BlobAnalyzer.cpp">
+      <Filter>Processing</Filter>
+    </ClCompile>
     <ClCompile Include="Processing\FloodFill.cpp">
+      <Filter>Processing</Filter>
+    </ClCompile>
+    <ClCompile Include="Processing\Morphology.cpp">
       <Filter>Processing</Filter>
     </ClCompile>
     <ClCompile Include="Processing\Threshold.cpp">
