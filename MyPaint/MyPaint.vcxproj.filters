@@ -57,7 +57,19 @@
     <ClInclude Include="Processing\FloodFill.h">
       <Filter>Processing</Filter>
     </ClInclude>
+    <ClInclude Include="Processing\GrayImage.h">
+      <Filter>Processing</Filter>
+    </ClInclude>
     <ClInclude Include="Processing\IImageFilter.h">
+      <Filter>Processing</Filter>
+    </ClInclude>
+    <ClInclude Include="Processing\Threshold.h">
+      <Filter>Processing</Filter>
+    </ClInclude>
+    <ClInclude Include="Processing\VisionFilters.h">
+      <Filter>Processing</Filter>
+    </ClInclude>
+    <ClInclude Include="Processing\VisionTypes.h">
       <Filter>Processing</Filter>
     </ClInclude>
     <ClInclude Include="Tools\FillTool.h">
@@ -93,6 +105,12 @@
       <Filter>Core</Filter>
     </ClCompile>
     <ClCompile Include="Processing\FloodFill.cpp">
+      <Filter>Processing</Filter>
+    </ClCompile>
+    <ClCompile Include="Processing\Threshold.cpp">
+      <Filter>Processing</Filter>
+    </ClCompile>
+    <ClCompile Include="Processing\VisionFilters.cpp">
       <Filter>Processing</Filter>
     </ClCompile>
     <ClCompile Include="Tools\FillTool.cpp">

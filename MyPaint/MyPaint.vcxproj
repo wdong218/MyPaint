@@ -123,7 +123,11 @@
     <ClInclude Include="Core\ImageView.h" />
     <ClInclude Include="Core\PaintTypes.h" />
     <ClInclude Include="Processing\FloodFill.h" />
+    <ClInclude Include="Processing\GrayImage.h" />
     <ClInclude Include="Processing\IImageFilter.h" />
+    <ClInclude Include="Processing\Threshold.h" />
+    <ClInclude Include="Processing\VisionFilters.h" />
+    <ClInclude Include="Processing\VisionTypes.h" />
     <ClInclude Include="Tools\FillTool.h" />
     <ClInclude Include="Tools\FreehandTool.h" />
     <ClInclude Include="Tools\ITool.h" />
@@ -136,6 +140,8 @@
     <ClCompile Include="Core\CanvasBuffer.cpp" />
     <ClCompile Include="Core\HistoryManager.cpp" />
     <ClCompile Include="Processing\FloodFill.cpp" />
+    <ClCompile Include="Processing\Threshold.cpp" />
+    <ClCompile Include="Processing\VisionFilters.cpp" />
     <ClCompile Include="Tools\FillTool.cpp" />
     <ClCompile Include="Tools\FreehandTool.cpp" />
     <ClCompile Include="Tools\ShapeTool.cpp" />
