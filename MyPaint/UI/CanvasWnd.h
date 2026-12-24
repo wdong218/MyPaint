@@ -3,12 +3,14 @@
 #include "../Core/CanvasBuffer.h"
 #include "../Core/HistoryManager.h"
 #include "../Core/PaintTypes.h"
+#include "../Processing/VisionTypes.h"
 #include "../Tools/FillTool.h"
 #include "../Tools/FreehandTool.h"
 #include "../Tools/ITool.h"
 #include "../Tools/ShapeTool.h"
 #include <afxwin.h>
 #include <functional>
+#include <vector>
 
 class CanvasWnd : public CWnd
 {
@@ -33,11 +35,17 @@ public:
     bool SaveImage(const CString& filePath) const;
     void CancelCurrentOperation();
 
+    bool UpdateVisionPreview(const Processing::PipelineConfig& config);
+    void ClearVisionPreview();
+    bool CommitVisionPreview(bool includeOverlay = true);
+    bool IsVisionPreviewActive() const noexcept { return m_visionPreviewActive; }
+
     int CanvasWidth() const noexcept { return m_buffer.Width(); }
     int CanvasHeight() const noexcept { return m_buffer.Height(); }
 
     void SetStateChangedCallback(std::function<void()> callback);
     void SetCursorMovedCallback(std::function<void(int, int, bool)> callback);
+    void SetVisionUpdatedCallback(std::function<void(const Processing::PipelineResult&)> callback);
 
 protected:
     afx_msg void OnPaint();
@@ -57,9 +65,15 @@ private:
 
     ITool* ResolveTool(ToolType tool) noexcept;
     CPoint ScreenToCanvas(CPoint screenPt) const noexcept;
+    void CancelActiveToolDrag();
+    bool ShouldRenderVisionOverlay() const noexcept;
+    static void RenderBlobOverlays(
+        CDC& dc,
+        const std::vector<Processing::BlobFeature>& blobs);
     void UpdateScrollBars();
     void NotifyStateChanged();
     void NotifyCursorMoved(CPoint canvasPt);
+    void NotifyVisionUpdated(const Processing::PipelineResult& result);
 
     CanvasBuffer m_buffer;
     HistoryManager m_history;
@@ -70,9 +84,16 @@ private:
     FillTool m_fillTool;
     ITool* m_activeTool = nullptr;
 
+    CanvasBuffer m_visionPreviewBuffer;
+    Processing::PipelineConfig m_visionConfig;
+    std::vector<Processing::BlobFeature> m_detectedBlobs;
+    bool m_visionPreviewActive = false;
+    bool m_hasVisionPreviewImage = false;
+
     int m_scrollX = 0;
     int m_scrollY = 0;
 
     std::function<void()> m_onStateChanged;
     std::function<void(int, int, bool)> m_onCursorMoved;
+    std::function<void(const Processing::PipelineResult&)> m_onVisionUpdated;
 };

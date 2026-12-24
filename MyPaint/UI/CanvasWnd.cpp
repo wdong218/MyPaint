@@ -1,7 +1,10 @@
 #include "pch.h"
 #include "CanvasWnd.h"
 
+#include "../Processing/VisionPipeline.h"
 #include <algorithm>
+#include <cmath>
+#include <utility>
 
 namespace
 {
@@ -9,6 +12,11 @@ namespace
     constexpr int kDefaultCanvasHeight = 600;
     constexpr COLORREF kWorkspaceBgColor = RGB(218, 222, 230);
     constexpr COLORREF kCanvasBorderColor = RGB(140, 148, 160);
+    constexpr COLORREF kBlobBoxColor = RGB(0, 200, 70);
+    constexpr COLORREF kBlobCentroidColor = RGB(235, 45, 45);
+    constexpr COLORREF kBlobLabelBgColor = RGB(24, 32, 42);
+    constexpr COLORREF kBlobLabelTextColor = RGB(255, 255, 255);
+    constexpr std::size_t kMaxOverlayLabels = 50u;
 }
 
 BEGIN_MESSAGE_MAP(CanvasWnd, CWnd)
@@ -49,6 +57,9 @@ BOOL CanvasWnd::CreateCanvas(CWnd* parent, const CRect& rect, UINT controlId)
 
     m_buffer.Create(kDefaultCanvasWidth, kDefaultCanvasHeight, m_settings.bgColor);
     m_history.Clear();
+    m_visionPreviewActive = false;
+    m_hasVisionPreviewImage = false;
+    m_detectedBlobs.clear();
     m_scrollX = 0;
     m_scrollY = 0;
     UpdateScrollBars();
@@ -58,7 +69,7 @@ BOOL CanvasWnd::CreateCanvas(CWnd* parent, const CRect& rect, UINT controlId)
 
 void CanvasWnd::SetTool(ToolType tool)
 {
-    CancelCurrentOperation();
+    CancelActiveToolDrag();
     m_settings.tool = tool;
     m_activeTool = ResolveTool(tool);
     NotifyStateChanged();
@@ -150,16 +161,126 @@ bool CanvasWnd::SaveImage(const CString& filePath) const
 
 void CanvasWnd::CancelCurrentOperation()
 {
-    if (GetCapture() == this)
+    CancelActiveToolDrag();
+    if (m_visionPreviewActive)
     {
-        ReleaseCapture();
+        ClearVisionPreview();
+    }
+}
+
+bool CanvasWnd::UpdateVisionPreview(const Processing::PipelineConfig& config)
+{
+    CancelActiveToolDrag();
+    if (!m_buffer.IsValid())
+    {
+        ClearVisionPreview();
+        return false;
     }
 
-    if (m_activeTool != nullptr && m_activeTool->IsActive())
+    Processing::PipelineResult result =
+        Processing::VisionPipeline::Run(m_buffer.GetConstImageView(), config);
+    if (!result.success)
     {
-        m_activeTool->Cancel();
-        Invalidate(FALSE);
+        ClearVisionPreview();
+        return false;
     }
+
+    m_visionConfig = config;
+    m_detectedBlobs = result.blobs;
+    m_visionPreviewActive = true;
+
+    if (config.viewMode == Processing::PipelineViewMode::OriginalWithOverlay)
+    {
+        m_hasVisionPreviewImage = false;
+    }
+    else
+    {
+        if (!m_visionPreviewBuffer.IsValid() ||
+            m_visionPreviewBuffer.Width() != m_buffer.Width() ||
+            m_visionPreviewBuffer.Height() != m_buffer.Height())
+        {
+            if (!m_visionPreviewBuffer.Create(m_buffer.Width(), m_buffer.Height(), RGB(0, 0, 0)))
+            {
+                ClearVisionPreview();
+                return false;
+            }
+        }
+
+        ImageView previewView = m_visionPreviewBuffer.GetImageView();
+        if (!Processing::VisionPipeline::RenderGrayToBgra(result.previewGray, previewView))
+        {
+            ClearVisionPreview();
+            return false;
+        }
+        m_hasVisionPreviewImage = true;
+    }
+
+    Invalidate(FALSE);
+    NotifyVisionUpdated(result);
+    NotifyStateChanged();
+    return true;
+}
+
+void CanvasWnd::ClearVisionPreview()
+{
+    if (!m_visionPreviewActive && !m_hasVisionPreviewImage && m_detectedBlobs.empty())
+    {
+        return;
+    }
+
+    m_visionPreviewActive = false;
+    m_hasVisionPreviewImage = false;
+    m_detectedBlobs.clear();
+
+    Invalidate(FALSE);
+    NotifyVisionUpdated(Processing::PipelineResult{});
+    NotifyStateChanged();
+}
+
+bool CanvasWnd::CommitVisionPreview(bool includeOverlay)
+{
+    if (!m_visionPreviewActive || !m_buffer.IsValid())
+    {
+        return false;
+    }
+
+    const bool drawOverlay =
+        includeOverlay && ShouldRenderVisionOverlay() && !m_detectedBlobs.empty();
+
+    if (!m_hasVisionPreviewImage && !drawOverlay)
+    {
+        ClearVisionPreview();
+        return false;
+    }
+
+    m_history.PushSnapshot(m_buffer);
+
+    if (m_hasVisionPreviewImage && m_visionPreviewBuffer.IsValid())
+    {
+        m_buffer = std::move(m_visionPreviewBuffer);
+    }
+
+    if (drawOverlay)
+    {
+        {
+            CanvasBuffer::ScopedDC scopedDc(m_buffer);
+            CDC* const dc = scopedDc.GetCDC();
+            if (dc != nullptr)
+            {
+                RenderBlobOverlays(*dc, m_detectedBlobs);
+            }
+        }
+        m_buffer.EnsureOpaqueAlpha();
+    }
+
+    m_visionPreviewActive = false;
+    m_hasVisionPreviewImage = false;
+    m_detectedBlobs.clear();
+
+    Invalidate(FALSE);
+    NotifyVisionUpdated(Processing::PipelineResult{});
+    NotifyStateChanged();
+    return true;
 }
 
 void CanvasWnd::SetStateChangedCallback(std::function<void()> callback)
@@ -170,6 +291,12 @@ void CanvasWnd::SetStateChangedCallback(std::function<void()> callback)
 void CanvasWnd::SetCursorMovedCallback(std::function<void(int, int, bool)> callback)
 {
     m_onCursorMoved = std::move(callback);
+}
+
+void CanvasWnd::SetVisionUpdatedCallback(
+    std::function<void(const Processing::PipelineResult&)> callback)
+{
+    m_onVisionUpdated = std::move(callback);
 }
 
 ITool* CanvasWnd::ResolveTool(ToolType tool) noexcept
@@ -195,6 +322,102 @@ CPoint CanvasWnd::ScreenToCanvas(CPoint screenPt) const noexcept
     return CPoint(
         screenPt.x + m_scrollX - kCanvasMargin,
         screenPt.y + m_scrollY - kCanvasMargin);
+}
+
+void CanvasWnd::CancelActiveToolDrag()
+{
+    if (GetCapture() == this)
+    {
+        ReleaseCapture();
+    }
+
+    if (m_activeTool != nullptr && m_activeTool->IsActive())
+    {
+        m_activeTool->Cancel();
+        Invalidate(FALSE);
+    }
+}
+
+bool CanvasWnd::ShouldRenderVisionOverlay() const noexcept
+{
+    if (!m_visionPreviewActive || !m_visionConfig.showOverlay)
+    {
+        return false;
+    }
+
+    return m_visionConfig.viewMode == Processing::PipelineViewMode::OriginalWithOverlay ||
+           m_visionConfig.viewMode == Processing::PipelineViewMode::Morphology;
+}
+
+void CanvasWnd::RenderBlobOverlays(
+    CDC& dc,
+    const std::vector<Processing::BlobFeature>& blobs)
+{
+    if (blobs.empty())
+    {
+        return;
+    }
+
+    CPen boxPen(PS_SOLID, 2, kBlobBoxColor);
+    CPen centroidPen(PS_SOLID, 1, kBlobCentroidColor);
+
+    LOGFONT lf{};
+    lf.lfHeight = -12;
+    lf.lfWeight = FW_SEMIBOLD;
+    lf.lfCharSet = DEFAULT_CHARSET;
+    wcscpy_s(lf.lfFaceName, L"Consolas");
+    CFont labelFont;
+    labelFont.CreateFontIndirect(&lf);
+
+    CPen* const oldPen = dc.SelectObject(&boxPen);
+    CBrush* const oldBrush = static_cast<CBrush*>(dc.SelectStockObject(NULL_BRUSH));
+    CFont* const oldFont = dc.SelectObject(&labelFont);
+    const COLORREF oldTextColor = dc.SetTextColor(kBlobLabelTextColor);
+    const int oldBkMode = dc.SetBkMode(TRANSPARENT);
+
+    for (std::size_t i = 0u; i < blobs.size(); ++i)
+    {
+        const Processing::BlobFeature& blob = blobs[i];
+
+        // Bounding box
+        dc.SelectObject(&boxPen);
+        dc.Rectangle(blob.x, blob.y, blob.x + blob.width, blob.y + blob.height);
+
+        // Centroid crosshair (+)
+        dc.SelectObject(&centroidPen);
+        const int cx = static_cast<int>(std::lround(blob.centroidX));
+        const int cy = static_cast<int>(std::lround(blob.centroidY));
+        constexpr int kCrossHalf = 4;
+        dc.MoveTo(cx - kCrossHalf, cy);
+        dc.LineTo(cx + kCrossHalf + 1, cy);
+        dc.MoveTo(cx, cy - kCrossHalf);
+        dc.LineTo(cx, cy + kCrossHalf + 1);
+
+        // Compact ID label for top-N largest blobs
+        if (i < kMaxOverlayLabels)
+        {
+            CString label;
+            label.Format(L"#%d", blob.id);
+            const CSize textSize = dc.GetTextExtent(label);
+
+            const int padX = 3;
+            const int padY = 1;
+            const int labelW = textSize.cx + padX * 2;
+            const int labelH = textSize.cy + padY * 2;
+            const int labelX = blob.x;
+            const int labelY = (blob.y >= labelH) ? (blob.y - labelH) : (blob.y + 1);
+
+            CRect bgRect(labelX, labelY, labelX + labelW, labelY + labelH);
+            dc.FillSolidRect(&bgRect, kBlobLabelBgColor);
+            dc.TextOut(labelX + padX, labelY + padY, label);
+        }
+    }
+
+    dc.SetBkMode(oldBkMode);
+    dc.SetTextColor(oldTextColor);
+    dc.SelectObject(oldFont);
+    dc.SelectObject(oldBrush);
+    dc.SelectObject(oldPen);
 }
 
 void CanvasWnd::UpdateScrollBars()
@@ -252,6 +475,14 @@ void CanvasWnd::NotifyCursorMoved(CPoint canvasPt)
     }
 }
 
+void CanvasWnd::NotifyVisionUpdated(const Processing::PipelineResult& result)
+{
+    if (m_onVisionUpdated)
+    {
+        m_onVisionUpdated(result);
+    }
+}
+
 BOOL CanvasWnd::OnEraseBkgnd(CDC* pDC)
 {
     UNREFERENCED_PARAMETER(pDC);
@@ -296,7 +527,23 @@ void CanvasWnd::OnPaint()
         CRect borderRect(originX - 1, originY - 1, originX + canvasW + 1, originY + canvasH + 1);
         memDC.Draw3dRect(&borderRect, kCanvasBorderColor, kCanvasBorderColor);
 
-        m_buffer.BitBltTo(memDC.GetSafeHdc(), originX, originY);
+        if (m_visionPreviewActive && m_hasVisionPreviewImage && m_visionPreviewBuffer.IsValid())
+        {
+            m_visionPreviewBuffer.BitBltTo(memDC.GetSafeHdc(), originX, originY);
+        }
+        else
+        {
+            m_buffer.BitBltTo(memDC.GetSafeHdc(), originX, originY);
+        }
+
+        if (ShouldRenderVisionOverlay() && !m_detectedBlobs.empty())
+        {
+            const int savedState = memDC.SaveDC();
+            memDC.IntersectClipRect(originX, originY, originX + canvasW, originY + canvasH);
+            memDC.OffsetViewportOrg(originX, originY);
+            RenderBlobOverlays(memDC, m_detectedBlobs);
+            memDC.RestoreDC(savedState);
+        }
 
         if (m_activeTool != nullptr && m_activeTool->IsActive())
         {
@@ -339,14 +586,14 @@ void CanvasWnd::OnHScroll(UINT nSBCode, UINT nPos, CScrollBar* pScrollBar)
 
     switch (nSBCode)
     {
-    case SB_LINELEFT:   newPos -= 24; break;
-    case SB_LINERIGHT:  newPos += 24; break;
-    case SB_PAGELEFT:   newPos -= static_cast<int>(si.nPage); break;
-    case SB_PAGERIGHT:  newPos += static_cast<int>(si.nPage); break;
-    case SB_THUMBTRACK: newPos = static_cast<int>(si.nTrackPos); break;
+    case SB_LINELEFT:      newPos -= 24; break;
+    case SB_LINERIGHT:     newPos += 24; break;
+    case SB_PAGELEFT:      newPos -= static_cast<int>(si.nPage); break;
+    case SB_PAGERIGHT:     newPos += static_cast<int>(si.nPage); break;
+    case SB_THUMBTRACK:    newPos = static_cast<int>(si.nTrackPos); break;
     case SB_THUMBPOSITION: newPos = static_cast<int>(nPos); break;
-    case SB_LEFT:       newPos = 0; break;
-    case SB_RIGHT:      newPos = maxPos; break;
+    case SB_LEFT:          newPos = 0; break;
+    case SB_RIGHT:         newPos = maxPos; break;
     default: break;
     }
 
@@ -373,14 +620,14 @@ void CanvasWnd::OnVScroll(UINT nSBCode, UINT nPos, CScrollBar* pScrollBar)
 
     switch (nSBCode)
     {
-    case SB_LINEUP:     newPos -= 24; break;
-    case SB_LINEDOWN:   newPos += 24; break;
-    case SB_PAGEUP:     newPos -= static_cast<int>(si.nPage); break;
-    case SB_PAGEDOWN:   newPos += static_cast<int>(si.nPage); break;
-    case SB_THUMBTRACK: newPos = static_cast<int>(si.nTrackPos); break;
+    case SB_LINEUP:        newPos -= 24; break;
+    case SB_LINEDOWN:      newPos += 24; break;
+    case SB_PAGEUP:        newPos -= static_cast<int>(si.nPage); break;
+    case SB_PAGEDOWN:      newPos += static_cast<int>(si.nPage); break;
+    case SB_THUMBTRACK:    newPos = static_cast<int>(si.nTrackPos); break;
     case SB_THUMBPOSITION: newPos = static_cast<int>(nPos); break;
-    case SB_TOP:        newPos = 0; break;
-    case SB_BOTTOM:     newPos = maxPos; break;
+    case SB_TOP:           newPos = 0; break;
+    case SB_BOTTOM:        newPos = maxPos; break;
     default: break;
     }
 
@@ -397,6 +644,11 @@ void CanvasWnd::OnLButtonDown(UINT nFlags, CPoint point)
 {
     UNREFERENCED_PARAMETER(nFlags);
     SetFocus();
+
+    if (m_visionPreviewActive)
+    {
+        ClearVisionPreview();
+    }
 
     const CPoint canvasPt = ScreenToCanvas(point);
     NotifyCursorMoved(canvasPt);
