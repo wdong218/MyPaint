@@ -75,6 +75,9 @@
     <ClInclude Include="Processing\VisionFilters.h">
       <Filter>Processing</Filter>
     </ClInclude>
+    <ClInclude Include="Processing\VisionPipeline.h">
+      <Filter>Processing</Filter>
+    </ClInclude>
     <ClInclude Include="Processing\VisionTypes.h">
       <Filter>Processing</Filter>
     </ClInclude>
@@ -123,6 +126,9 @@
       <Filter>Processing</Filter>
     </ClCompile>
     <ClCompile Include="Processing\VisionFilters.cpp">
+      <Filter>Processing</Filter>
+    </ClCompile>
+    <ClCompile Include="Processing\VisionPipeline.cpp">
       <Filter>Processing</Filter>
     </ClCompile>
     <ClCompile Include="Tools\FillTool.cpp">

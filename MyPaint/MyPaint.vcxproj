@@ -129,6 +129,7 @@
     <ClInclude Include="Processing\Morphology.h" />
     <ClInclude Include="Processing\Threshold.h" />
     <ClInclude Include="Processing\VisionFilters.h" />
+    <ClInclude Include="Processing\VisionPipeline.h" />
     <ClInclude Include="Processing\VisionTypes.h" />
     <ClInclude Include="Tools\FillTool.h" />
     <ClInclude Include="Tools\FreehandTool.h" />
@@ -146,6 +147,7 @@
     <ClCompile Include="Processing\Morphology.cpp" />
     <ClCompile Include="Processing\Threshold.cpp" />
     <ClCompile Include="Processing\VisionFilters.cpp" />
+    <ClCompile Include="Processing\VisionPipeline.cpp" />
     <ClCompile Include="Tools\FillTool.cpp" />
     <ClCompile Include="Tools\FreehandTool.cpp" />
     <ClCompile Include="Tools\ShapeTool.cpp" />
