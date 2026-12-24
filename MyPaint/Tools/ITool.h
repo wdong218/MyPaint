@@ -14,18 +14,27 @@ public:
         CanvasBuffer& buffer,
         HistoryManager& history,
         CPoint pt,
-        const PaintSettings& settings) = 0;
+        const PaintSettings& settings,
+        bool shiftPressed = false) = 0;
 
     virtual bool OnMouseMove(
         CanvasBuffer& buffer,
         CPoint pt,
-        const PaintSettings& settings) = 0;
+        const PaintSettings& settings,
+        bool shiftPressed = false) = 0;
 
     virtual bool OnLButtonUp(
         CanvasBuffer& buffer,
         HistoryManager& history,
         CPoint pt,
-        const PaintSettings& settings) = 0;
+        const PaintSettings& settings,
+        bool shiftPressed = false) = 0;
+
+    virtual bool OnModifierChanged(bool shiftPressed)
+    {
+        UNREFERENCED_PARAMETER(shiftPressed);
+        return false;
+    }
 
     virtual void RenderPreview(CDC& dc, const PaintSettings& settings) const
     {

@@ -17,6 +17,22 @@ namespace
     constexpr COLORREF kBlobLabelBgColor = RGB(24, 32, 42);
     constexpr COLORREF kBlobLabelTextColor = RGB(255, 255, 255);
     constexpr std::size_t kMaxOverlayLabels = 50u;
+
+    bool IsShiftDownFromMouseFlags(UINT nFlags) noexcept
+    {
+        return ((nFlags & MK_SHIFT) != 0) ||
+               ((::GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0) ||
+               ((::GetAsyncKeyState(VK_LSHIFT) & 0x8000) != 0) ||
+               ((::GetAsyncKeyState(VK_RSHIFT) & 0x8000) != 0) ||
+               ((::GetKeyState(VK_SHIFT) & 0x8000) != 0);
+    }
+
+    bool IsAnyShiftAsyncDown() noexcept
+    {
+        return ((::GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0) ||
+               ((::GetAsyncKeyState(VK_LSHIFT) & 0x8000) != 0) ||
+               ((::GetAsyncKeyState(VK_RSHIFT) & 0x8000) != 0);
+    }
 }
 
 BEGIN_MESSAGE_MAP(CanvasWnd, CWnd)
@@ -28,6 +44,8 @@ BEGIN_MESSAGE_MAP(CanvasWnd, CWnd)
     ON_WM_LBUTTONDOWN()
     ON_WM_MOUSEMOVE()
     ON_WM_LBUTTONUP()
+    ON_WM_KEYDOWN()
+    ON_WM_KEYUP()
     ON_WM_CAPTURECHANGED()
 END_MESSAGE_MAP()
 
@@ -165,6 +183,17 @@ void CanvasWnd::CancelCurrentOperation()
     if (m_visionPreviewActive)
     {
         ClearVisionPreview();
+    }
+}
+
+void CanvasWnd::OnShiftKeyStateChanged(bool shiftPressed)
+{
+    if (m_activeTool != nullptr && m_activeTool->IsActive())
+    {
+        if (m_activeTool->OnModifierChanged(shiftPressed))
+        {
+            Invalidate(FALSE);
+        }
     }
 }
 
@@ -644,7 +673,6 @@ void CanvasWnd::OnVScroll(UINT nSBCode, UINT nPos, CScrollBar* pScrollBar)
 
 void CanvasWnd::OnLButtonDown(UINT nFlags, CPoint point)
 {
-    UNREFERENCED_PARAMETER(nFlags);
     SetFocus();
 
     const CPoint canvasPt = ScreenToCanvas(point);
@@ -665,7 +693,8 @@ void CanvasWnd::OnLButtonDown(UINT nFlags, CPoint point)
         return;
     }
 
-    if (m_activeTool->OnLButtonDown(m_buffer, m_history, canvasPt, m_settings))
+    const bool shiftPressed = IsShiftDownFromMouseFlags(nFlags);
+    if (m_activeTool->OnLButtonDown(m_buffer, m_history, canvasPt, m_settings, shiftPressed))
     {
         if (m_activeTool->IsActive())
         {
@@ -678,14 +707,13 @@ void CanvasWnd::OnLButtonDown(UINT nFlags, CPoint point)
 
 void CanvasWnd::OnMouseMove(UINT nFlags, CPoint point)
 {
-    UNREFERENCED_PARAMETER(nFlags);
-
     const CPoint canvasPt = ScreenToCanvas(point);
     NotifyCursorMoved(canvasPt);
 
     if (m_activeTool != nullptr && m_activeTool->IsActive())
     {
-        if (m_activeTool->OnMouseMove(m_buffer, canvasPt, m_settings))
+        const bool shiftPressed = IsShiftDownFromMouseFlags(nFlags);
+        if (m_activeTool->OnMouseMove(m_buffer, canvasPt, m_settings, shiftPressed))
         {
             Invalidate(FALSE);
         }
@@ -694,24 +722,44 @@ void CanvasWnd::OnMouseMove(UINT nFlags, CPoint point)
 
 void CanvasWnd::OnLButtonUp(UINT nFlags, CPoint point)
 {
-    UNREFERENCED_PARAMETER(nFlags);
-
     const CPoint canvasPt = ScreenToCanvas(point);
     NotifyCursorMoved(canvasPt);
+
+    bool committed = false;
+    if (m_activeTool != nullptr && m_activeTool->IsActive())
+    {
+        const bool shiftPressed = IsShiftDownFromMouseFlags(nFlags);
+        committed = m_activeTool->OnLButtonUp(m_buffer, m_history, canvasPt, m_settings, shiftPressed);
+    }
 
     if (GetCapture() == this)
     {
         ReleaseCapture();
     }
 
-    if (m_activeTool != nullptr && m_activeTool->IsActive())
+    if (committed)
     {
-        if (m_activeTool->OnLButtonUp(m_buffer, m_history, canvasPt, m_settings))
-        {
-            Invalidate(FALSE);
-            NotifyStateChanged();
-        }
+        Invalidate(FALSE);
+        NotifyStateChanged();
     }
+}
+
+void CanvasWnd::OnKeyDown(UINT nChar, UINT nRepCnt, UINT nFlags)
+{
+    if (nChar == VK_SHIFT || nChar == VK_LSHIFT || nChar == VK_RSHIFT)
+    {
+        OnShiftKeyStateChanged(true);
+    }
+    CWnd::OnKeyDown(nChar, nRepCnt, nFlags);
+}
+
+void CanvasWnd::OnKeyUp(UINT nChar, UINT nRepCnt, UINT nFlags)
+{
+    if (nChar == VK_SHIFT || nChar == VK_LSHIFT || nChar == VK_RSHIFT)
+    {
+        OnShiftKeyStateChanged(IsAnyShiftAsyncDown());
+    }
+    CWnd::OnKeyUp(nChar, nRepCnt, nFlags);
 }
 
 void CanvasWnd::OnCaptureChanged(CWnd* pWnd)

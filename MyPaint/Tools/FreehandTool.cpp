@@ -18,8 +18,11 @@ bool FreehandTool::OnLButtonDown(
     CanvasBuffer& buffer,
     HistoryManager& history,
     CPoint pt,
-    const PaintSettings& settings)
+    const PaintSettings& settings,
+    bool shiftPressed)
 {
+    UNREFERENCED_PARAMETER(shiftPressed);
+
     if (!buffer.IsValid() || !IsPointInsideBuffer(buffer, pt))
     {
         return false;
@@ -36,8 +39,11 @@ bool FreehandTool::OnLButtonDown(
 bool FreehandTool::OnMouseMove(
     CanvasBuffer& buffer,
     CPoint pt,
-    const PaintSettings& settings)
+    const PaintSettings& settings,
+    bool shiftPressed)
 {
+    UNREFERENCED_PARAMETER(shiftPressed);
+
     if (!m_isDrawing || !buffer.IsValid())
     {
         return false;
@@ -52,9 +58,11 @@ bool FreehandTool::OnLButtonUp(
     CanvasBuffer& buffer,
     HistoryManager& history,
     CPoint pt,
-    const PaintSettings& settings)
+    const PaintSettings& settings,
+    bool shiftPressed)
 {
     UNREFERENCED_PARAMETER(history);
+    UNREFERENCED_PARAMETER(shiftPressed);
 
     if (!m_isDrawing || !buffer.IsValid())
     {

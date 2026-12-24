@@ -34,6 +34,7 @@ public:
     bool OpenImage(const CString& filePath);
     bool SaveImage(const CString& filePath) const;
     void CancelCurrentOperation();
+    void OnShiftKeyStateChanged(bool shiftPressed);
 
     bool UpdateVisionPreview(const Processing::PipelineConfig& config);
     void ClearVisionPreview();
@@ -56,6 +57,8 @@ protected:
     afx_msg void OnLButtonDown(UINT nFlags, CPoint point);
     afx_msg void OnMouseMove(UINT nFlags, CPoint point);
     afx_msg void OnLButtonUp(UINT nFlags, CPoint point);
+    afx_msg void OnKeyDown(UINT nChar, UINT nRepCnt, UINT nFlags);
+    afx_msg void OnKeyUp(UINT nChar, UINT nRepCnt, UINT nFlags);
     afx_msg void OnCaptureChanged(CWnd* pWnd);
 
     DECLARE_MESSAGE_MAP()

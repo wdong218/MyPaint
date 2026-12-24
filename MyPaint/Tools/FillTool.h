@@ -9,16 +9,19 @@ public:
         CanvasBuffer& buffer,
         HistoryManager& history,
         CPoint pt,
-        const PaintSettings& settings) override;
+        const PaintSettings& settings,
+        bool shiftPressed = false) override;
 
     bool OnMouseMove(
         CanvasBuffer& buffer,
         CPoint pt,
-        const PaintSettings& settings) override;
+        const PaintSettings& settings,
+        bool shiftPressed = false) override;
 
     bool OnLButtonUp(
         CanvasBuffer& buffer,
         HistoryManager& history,
         CPoint pt,
-        const PaintSettings& settings) override;
+        const PaintSettings& settings,
+        bool shiftPressed = false) override;
 };

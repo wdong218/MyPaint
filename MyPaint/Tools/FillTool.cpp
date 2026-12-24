@@ -6,8 +6,11 @@ bool FillTool::OnLButtonDown(
     CanvasBuffer& buffer,
     HistoryManager& history,
     CPoint pt,
-    const PaintSettings& settings)
+    const PaintSettings& settings,
+    bool shiftPressed)
 {
+    UNREFERENCED_PARAMETER(shiftPressed);
+
     const ImageView peekView = buffer.GetConstImageView();
     if (!peekView.IsValid() || !peekView.InBounds(pt.x, pt.y))
     {
@@ -30,11 +33,13 @@ bool FillTool::OnLButtonDown(
 bool FillTool::OnMouseMove(
     CanvasBuffer& buffer,
     CPoint pt,
-    const PaintSettings& settings)
+    const PaintSettings& settings,
+    bool shiftPressed)
 {
     UNREFERENCED_PARAMETER(buffer);
     UNREFERENCED_PARAMETER(pt);
     UNREFERENCED_PARAMETER(settings);
+    UNREFERENCED_PARAMETER(shiftPressed);
     return false;
 }
 
@@ -42,11 +47,13 @@ bool FillTool::OnLButtonUp(
     CanvasBuffer& buffer,
     HistoryManager& history,
     CPoint pt,
-    const PaintSettings& settings)
+    const PaintSettings& settings,
+    bool shiftPressed)
 {
     UNREFERENCED_PARAMETER(buffer);
     UNREFERENCED_PARAMETER(history);
     UNREFERENCED_PARAMETER(pt);
     UNREFERENCED_PARAMETER(settings);
+    UNREFERENCED_PARAMETER(shiftPressed);
     return false;
 }

@@ -10,20 +10,17 @@ namespace
     {
         return pt.x >= 0 && pt.x < buffer.Width() && pt.y >= 0 && pt.y < buffer.Height();
     }
-
-    bool IsShiftPressed() noexcept
-    {
-        return (::GetKeyState(VK_SHIFT) & 0x8000) != 0;
-    }
 }
 
 bool ShapeTool::OnLButtonDown(
     CanvasBuffer& buffer,
     HistoryManager& history,
     CPoint pt,
-    const PaintSettings& settings)
+    const PaintSettings& settings,
+    bool shiftPressed)
 {
     UNREFERENCED_PARAMETER(history);
+    UNREFERENCED_PARAMETER(shiftPressed);
 
     if (!buffer.IsValid() || !IsPointInsideBuffer(buffer, pt))
     {
@@ -33,6 +30,7 @@ bool ShapeTool::OnLButtonDown(
     m_isDragging = true;
     m_shapeType = settings.tool;
     m_startPt = pt;
+    m_rawEndPt = pt;
     m_endPt = pt;
     return true;
 }
@@ -40,7 +38,8 @@ bool ShapeTool::OnLButtonDown(
 bool ShapeTool::OnMouseMove(
     CanvasBuffer& buffer,
     CPoint pt,
-    const PaintSettings& settings)
+    const PaintSettings& settings,
+    bool shiftPressed)
 {
     UNREFERENCED_PARAMETER(buffer);
     UNREFERENCED_PARAMETER(settings);
@@ -50,7 +49,8 @@ bool ShapeTool::OnMouseMove(
         return false;
     }
 
-    m_endPt = IsShiftPressed() ? ApplyShiftConstraint(m_shapeType, m_startPt, pt) : pt;
+    m_rawEndPt = pt;
+    m_endPt = shiftPressed ? ApplyShiftConstraint(m_shapeType, m_startPt, m_rawEndPt) : m_rawEndPt;
     return true;
 }
 
@@ -58,14 +58,16 @@ bool ShapeTool::OnLButtonUp(
     CanvasBuffer& buffer,
     HistoryManager& history,
     CPoint pt,
-    const PaintSettings& settings)
+    const PaintSettings& settings,
+    bool shiftPressed)
 {
     if (!m_isDragging || !buffer.IsValid())
     {
         return false;
     }
 
-    m_endPt = IsShiftPressed() ? ApplyShiftConstraint(m_shapeType, m_startPt, pt) : pt;
+    m_rawEndPt = pt;
+    m_endPt = shiftPressed ? ApplyShiftConstraint(m_shapeType, m_startPt, m_rawEndPt) : m_rawEndPt;
     m_isDragging = false;
 
     history.PushSnapshot(buffer);
@@ -80,6 +82,24 @@ bool ShapeTool::OnLButtonUp(
     }
 
     buffer.EnsureOpaqueAlpha();
+    return true;
+}
+
+bool ShapeTool::OnModifierChanged(bool shiftPressed)
+{
+    if (!m_isDragging)
+    {
+        return false;
+    }
+
+    const CPoint updatedEnd =
+        shiftPressed ? ApplyShiftConstraint(m_shapeType, m_startPt, m_rawEndPt) : m_rawEndPt;
+    if (updatedEnd == m_endPt)
+    {
+        return false;
+    }
+
+    m_endPt = updatedEnd;
     return true;
 }
 
@@ -107,14 +127,16 @@ CPoint ShapeTool::ApplyShiftConstraint(ToolType type, CPoint startPt, CPoint end
 
     if (type == ToolType::Line)
     {
-        if (adx > ady * 2)
+        // Exact 22.5-degree octant threshold: cot(22.5 deg) = sqrt(2) + 1 ~= 2.414
+        if (adx * 1000 > ady * 2414)
         {
             return CPoint(endPt.x, startPt.y);
         }
-        if (ady > adx * 2)
+        if (ady * 1000 > adx * 2414)
         {
             return CPoint(startPt.x, endPt.y);
         }
+
         const int side = (std::max)(adx, ady);
         return CPoint(
             startPt.x + (dx >= 0 ? side : -side),

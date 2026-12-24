@@ -160,6 +160,17 @@ BOOL CMyPaintDlg::OnInitDialog()
 
 BOOL CMyPaintDlg::PreTranslateMessage(MSG* pMsg)
 {
+    if (pMsg != nullptr && (pMsg->message == WM_KEYDOWN || pMsg->message == WM_KEYUP))
+    {
+        if (pMsg->wParam == VK_SHIFT || pMsg->wParam == VK_LSHIFT || pMsg->wParam == VK_RSHIFT)
+        {
+            const bool shiftDown = (pMsg->message == WM_KEYDOWN) ||
+                                   ((::GetAsyncKeyState(VK_LSHIFT) & 0x8000) != 0) ||
+                                   ((::GetAsyncKeyState(VK_RSHIFT) & 0x8000) != 0);
+            m_canvas.OnShiftKeyStateChanged(shiftDown);
+        }
+    }
+
     if (pMsg != nullptr && pMsg->message == WM_KEYDOWN)
     {
         if (pMsg->wParam == VK_RETURN)
